@@ -1,0 +1,48 @@
+name: Build iBaal reso IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      - name: Prepare Source (Auto-unzip if ZIP uploaded)
+        run: |
+          if [ -f "iBaal-Reso-Source.zip" ]; then
+            unzip -o iBaal-Reso-Source.zip -d .
+          fi
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Unsigned App
+        run: |
+          xcodebuild \
+            -project ResSet27.xcodeproj \
+            -scheme ResSet27 \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/ResSet27.app Payload/
+          zip -r iBaal-reso-unsigned.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: iBaal-reso-unsigned
+          path: iBaal-reso-unsigned.ipa
